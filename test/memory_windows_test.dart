@@ -68,6 +68,26 @@ void main() {
           value);
     }
   });
+  test('accepts the signed 64-bit maximum for byte metrics', () {
+    final maxBytes = int.parse('9223372036854775807');
+    for (final output in ['$maxBytes', '"$maxBytes"']) {
+      expect(
+          getWindowsMemory(WindowsMemoryMetric.totalPhysical,
+              run: (_, __) => output),
+          maxBytes);
+    }
+  });
+  test('checks the exact KiB-to-byte overflow boundary', () {
+    final maxKiB = int.parse('9007199254740991');
+    expect(
+        getWindowsMemory(WindowsMemoryMetric.freePhysical,
+            run: (_, __) => '$maxKiB'),
+        int.parse('9223372036854774784'));
+    expect(
+        () => getWindowsMemory(WindowsMemoryMetric.freePhysical,
+            run: (_, __) => '${maxKiB + 1}'),
+        throwsStateError);
+  });
   test('missing executable, failed command, and bad data are explicit errors',
       () {
     for (final output in <String?>[

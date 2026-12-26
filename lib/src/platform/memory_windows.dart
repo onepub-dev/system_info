@@ -3,6 +3,10 @@ import 'dart:io';
 
 import '../utils.dart';
 
+// Parse the native int limit at runtime: dart2js rejects the equivalent
+// integer literal even when the Windows-only code is never executed on web.
+final _maxSignedInt64 = int.parse('9223372036854775807');
+
 /// WMI properties keep their original units; only the OS properties are KiB.
 enum WindowsMemoryMetric {
   freePhysical('Win32_OperatingSystem', 'FreePhysicalMemory', 1024),
@@ -57,7 +61,7 @@ int getWindowsMemory(
           : null;
   if (value == null ||
       value < 0 ||
-      value > 0x7fffffffffffffff ~/ metric.byteMultiplier) {
+      value > _maxSignedInt64 ~/ metric.byteMultiplier) {
     throw StateError('Invalid Windows memory result for ${metric.property}.');
   }
   return value * metric.byteMultiplier;

@@ -20,3 +20,6 @@ jobs:
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed lib/src/platform test
       - run: dart test --reporter expanded
+      - name: Check JavaScript compilation
+        if: runner.os == 'Linux'
+        run: dart compile js example/example.dart -o system_info_web.js

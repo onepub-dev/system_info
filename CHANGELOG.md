@@ -1,3 +1,8 @@
+# 4.2.1
+- Fix #16: allow Dart JavaScript/web builds to compile without weakening the
+  native Windows memory overflow check. System information queries remain
+  native-only. Add web compilation and overflow-boundary regression checks.
+
 # 4.2.0
 - Fix #6: return macOS total physical memory in bytes without multiplying by page size.
 - Fix #7: recognize Windows AMD64 as x86_64.
