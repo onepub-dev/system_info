@@ -1,7 +1,6 @@
 import 'dart:io';
 
-import 'package:globbing/glob_filter.dart';
-import 'package:globbing/glob_parser.dart';
+import 'package:glob/glob.dart';
 import 'package:path/path.dart' as pathos;
 
 import 'file_list.dart';
@@ -91,23 +90,26 @@ class FileUtils {
   ///   True, if the pattern is case sensitive; otherwise false.
   ///  [removed]
   ///   Function that is called whenever an item is removed.
-  static List<String> exclude(List<String> files, String pattern,
-      {void Function(String path)? added,
-      bool? caseSensitive,
-      void Function(String path)? removed}) {
+  static List<String> exclude(
+    List<String> files,
+    String pattern, {
+    void Function(String path)? added,
+    bool? caseSensitive,
+    void Function(String path)? removed,
+  }) {
     pattern = FilePath.expand(pattern);
     if (!pathos.isAbsolute(pattern)) {
       pattern = '${getcwd()}/$pattern';
     }
 
-    bool isDirectory(String path) => Directory(path).existsSync();
-
-    final filter = GlobFilter(pattern,
-        caseSensitive: caseSensitive,
-        isDirectory: isDirectory,
-        isWindows: _isWindows);
-
-    return filter.exclude(files, added: added, removed: removed);
+    return _filter(
+      files,
+      pattern,
+      include: false,
+      caseSensitive: caseSensitive,
+      added: added,
+      removed: removed,
+    );
   }
 
   /// Returns the full name of the path if possible.
@@ -175,35 +177,16 @@ class FileUtils {
   ///   True, if the pattern is case sensitive; otherwise false.
   ///  [notify]
   ///   Function that is called whenever an item is added.
-  static List<String> glob(String pattern,
-      {bool? caseSensitive, void Function(String path)? notify}) {
-    pattern = FilePath.expand(pattern);
-    Directory directory;
-    if (pathos.isAbsolute(pattern)) {
-      final parser = GlobParser();
-      final node = parser.parse(pattern);
-      final parts = <GlobNodeSegment>[];
-      final nodes = node.nodes;
-      final length = nodes.length;
-      for (var i = 1; i < length; i++) {
-        final element = node.nodes[i];
-        final strict = element.strict ?? false;
-        if (strict) {
-          parts.add(element);
-        } else {
-          break;
-        }
-      }
-
-      final path = (nodes.first.source ?? '') + parts.join('/');
-      directory = Directory(path);
-    } else {
-      directory = Directory.current;
-    }
-
-    return FileList(directory, pattern,
-        caseSensitive: caseSensitive, notify: notify);
-  }
+  static List<String> glob(
+    String pattern, {
+    bool? caseSensitive,
+    void Function(String path)? notify,
+  }) => FileList(
+      Directory.current,
+      pattern,
+      caseSensitive: caseSensitive,
+      notify: notify,
+    );
 
   /// Returns a list of paths from which will be removed elements that do not
   /// match glob pattern.
@@ -219,23 +202,54 @@ class FileUtils {
   ///   True, if the pattern is case sensitive; otherwise false.
   ///  [removed]
   ///   Function that is called whenever an item is removed.
-  static List<String> include(List<String> files, String pattern,
-      {void Function(String path)? added,
-      bool? caseSensitive,
-      void Function(String path)? removed}) {
+  static List<String> include(
+    List<String> files,
+    String pattern, {
+    void Function(String path)? added,
+    bool? caseSensitive,
+    void Function(String path)? removed,
+  }) {
     pattern = FilePath.expand(pattern);
     if (!pathos.isAbsolute(pattern)) {
       pattern = '${getcwd()}/$pattern';
     }
 
-    bool isDirectory(String path) => Directory(path).existsSync();
+    return _filter(
+      files,
+      pattern,
+      include: true,
+      caseSensitive: caseSensitive,
+      added: added,
+      removed: removed,
+    );
+  }
 
-    final filter = GlobFilter(pattern,
-        caseSensitive: caseSensitive,
-        isDirectory: isDirectory,
-        isWindows: _isWindows);
-
-    return filter.include(files, added: added, removed: removed);
+  static List<String> _filter(
+    List<String> files,
+    String pattern, {
+    required bool include,
+    bool? caseSensitive,
+    void Function(String path)? added,
+    void Function(String path)? removed,
+  }) {
+    final directoryOnly = pattern.endsWith('/');
+    final glob = Glob(pattern, caseSensitive: caseSensitive);
+    final result = <String>[];
+    for (final element in files) {
+      var path = _isWindows ? element.replaceAll(r'\', '/') : element;
+      final isDirectory = Directory(path).existsSync();
+      final matches = (!directoryOnly || isDirectory) && glob.matches(path);
+      if (directoryOnly && isDirectory) {
+        path += '/';
+      }
+      if (matches == include) {
+        result.add(element);
+        added?.call(path);
+      } else {
+        removed?.call(path);
+      }
+    }
+    return result;
   }
 
   /// Creates listed directories and returns true if the operation was

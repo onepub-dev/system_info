@@ -1,3 +1,8 @@
+# 4.2.2
+- Replace the discontinued `globbing` dependency with the maintained `glob`
+  package, retaining the existing Dart SDK constraint and native Linux loader
+  path discovery.
+
 # 4.2.1
 - Fix #16: allow Dart JavaScript/web builds to compile without weakening the
   native Windows memory overflow check. System information queries remain

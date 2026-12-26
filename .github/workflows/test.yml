@@ -23,3 +23,6 @@ jobs:
       - name: Check JavaScript compilation
         if: runner.os == 'Linux'
         run: dart compile js example/example.dart -o system_info_web.js
+      - name: Check WebAssembly compilation
+        if: runner.os == 'Linux'
+        run: dart compile wasm example/example.dart -o system_info_web.wasm
